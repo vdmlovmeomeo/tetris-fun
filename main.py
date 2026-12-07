@@ -178,17 +178,15 @@ def main():
                 gravity_counter = 0
                 current_row = move_down(board, current_piece, current_row, current_col)
 
-            # Handle movement
+            # Handle movement (only on key press, not on held keys)
             if last_key == pygame.K_LEFT:
-                new_row = move_down(board, current_piece, current_row, current_col - 1)
-                if new_row != current_row:
-                    current_row = new_row
+                if is_valid_position(board, current_piece, current_row, current_col - 1):
+                    current_col -= 1
             elif last_key == pygame.K_RIGHT:
-                new_row = move_down(board, current_piece, current_row, current_col + 1)
-                if new_row != current_row:
-                    current_row = new_row
+                if is_valid_position(board, current_piece, current_row, current_col + 1):
+                    current_col += 1
             elif last_key == pygame.K_DOWN:
-                new_row = move_down(board, current_piece, current_row + 1, current_col)
+                new_row = move_down(board, current_piece, current_row, current_col)
                 if new_row != current_row:
                     current_row = new_row
                     score += 1
