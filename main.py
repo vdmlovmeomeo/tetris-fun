@@ -196,6 +196,16 @@ def draw_hold(screen, state, font):
                            WINDOW_WIDTH + 15, WINDOW_HEIGHT + 45, scale=14)
 
 
+def draw_current_piece(screen, name, shape, row, col):
+    """Draw the active piece at full board-cell size, aligned with the grid."""
+    for dr, dc in shape:
+        r, c = row + dr, col + dc
+        if 0 <= r < ROWS and 0 <= c < COLS:
+            rect = pygame.Rect(c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+            pygame.draw.rect(screen, PIECE_COLORS[name], rect)
+            pygame.draw.rect(screen, (0, 0, 0), rect, 1)
+
+
 def draw_ghost(screen, board, shape, row, col):
     for dr, dc in shape:
         r, c = row + dr, col + dc
@@ -232,13 +242,24 @@ def main():
                     if event.key in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_DOWN, pygame.K_UP):
                         action = event.key
                     elif event.key == pygame.K_c and not state['hold_used']:
-                        # Swap hold with current piece and spawn the held one.
-                        state['hold'], state['name'] = state['name'], state['hold']
-                        col, row = spawn_position(PIECES[state['name']])
-                        state['shape'] = list(PIECES[state['name']])
-                        state['row'] = row
-                        state['col'] = col
+                        # Swap the current piece with the held one.
+                        new_name = state['hold']
+                        state['hold'] = state['name']
+                        if new_name is None:
+                            # First hold ever: just stash the piece and
+                            # spawn the next one from the queue.
+                            state['hold'] = state['name']
+                            if not spawn_next(state):
+                                state['game_over'] = True
+                        else:
+                            state['name'] = new_name
+                            col, row = spawn_position(PIECES[new_name])
+                            state['shape'] = list(PIECES[new_name])
+                            state['row'] = row
+                            state['col'] = col
                         state['hold_used'] = True
+                    elif event.key == pygame.K_SPACE:
+                        action = 'hard_drop'
 
         if action is not None and not state['paused'] and not state['game_over']:
             board = state['board']
@@ -258,6 +279,11 @@ def main():
                 result = rotate(board, shape, row, col)
                 if result is not None:
                     shape, row, col = result
+            elif action == 'hard_drop':
+                # Drop instantly to the bottom, award 2 points per cell.
+                while is_valid_position(board, shape, row + 1, col):
+                    row += 1
+                    state['score'] += 2
             state['shape'], state['row'], state['col'] = shape, row, col
 
         # Gravity + locking.
@@ -294,8 +320,8 @@ def main():
                 ghost_row += 1
             if ghost_row != state['row']:
                 draw_ghost(screen, state['board'], state['shape'], ghost_row, state['col'])
-            draw_piece_preview(screen, state['name'], state['shape'],
-                                state['col'] * CELL_SIZE, state['row'] * CELL_SIZE)
+            draw_current_piece(screen, state['name'], state['shape'],
+                               state['row'], state['col'])
         else:
             surface = font.render("GAME OVER - press R to restart", True, (255, 80, 80))
             screen.blit(surface, (20, ROWS * CELL_SIZE // 2))
